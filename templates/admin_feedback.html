@@ -1,0 +1,291 @@
+{% extends "layout.html" %}
+{% block title %}Feedback Management · DocuQuery{% endblock %}
+{% block message_width %}wide{% endblock %}
+{% block content %}
+  <style>
+    .feedback-admin { width: min(100%, 1120px); margin: 18px auto 0; }
+    .feedback-admin-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    .feedback-admin-header h1 { margin-top: 8px; }
+    .feedback-admin-header .lede { max-width: 720px; margin-bottom: 0; }
+    .feedback-admin-header .button { width: auto; margin: 0; padding: 0 15px; white-space: nowrap; }
+    .feedback-filters, .feedback-chart, .feedback-entry { border: 1px solid #e8ebf3; border-radius: 17px; background: rgba(255,255,255,.94); box-shadow: 0 9px 26px rgba(42,52,82,.04); }
+    .feedback-filters { padding: 18px; }
+    .feedback-filter-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; align-items: end; }
+    .feedback-filters label { margin-top: 0; }
+    .feedback-filters input, .feedback-filters select { min-height: 42px; font-size: 13px; }
+    .feedback-filter-actions { display: flex; gap: 8px; margin-top: 13px; align-items: center; }
+    .feedback-filter-actions .button { width: auto; min-height: 40px; margin: 0; padding: 0 14px; }
+    .feedback-filter-actions .button.secondary { margin: 0; }
+    .feedback-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 15px 0; }
+    .feedback-chart { min-width: 0; padding: 18px; }
+    .feedback-chart h2 { margin: 0; font-size: 16px; }
+    .feedback-chart > p { margin: 7px 0 14px; color: #778198; font-size: 12px; }
+    .daily-bars { display: grid; grid-template-columns: repeat(30, minmax(4px, 1fr)); gap: 3px; align-items: end; min-height: 130px; }
+    .daily-bar-column { display: flex; height: 126px; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
+    .daily-bar-stack { display: flex; width: 100%; height: 102px; flex-direction: column; justify-content: flex-end; overflow: hidden; border-radius: 4px 4px 1px 1px; }
+    .daily-bar { display: block; width: 100%; min-height: 0; }
+    .daily-bar.positive { background: #48b58c; }
+    .daily-bar.negative { background: #e27a83; }
+    .daily-date { color: #8993a6; font-size: 8px; writing-mode: vertical-rl; transform: rotate(180deg); }
+    .chart-legend { display: flex; gap: 14px; margin-top: 11px; color: #68758d; font-size: 11px; }
+    .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .legend-dot.positive { background: #48b58c; }
+    .legend-dot.negative { background: #e27a83; }
+    .reason-bars { display: grid; gap: 10px; }
+    .reason-row { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr 28px; gap: 8px; align-items: center; color: #58667e; font-size: 11px; }
+    .reason-track { height: 8px; overflow: hidden; border-radius: 99px; background: #f0f1f7; }
+    .reason-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7668ee, #5585ef); }
+    .reason-count { color: #303b54; font-weight: 750; text-align: right; }
+    .quality-trend { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 132px; padding-top: 20px; }
+    .quality-week { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+    .quality-week strong { color: #69758b; font-size: 9px; font-weight: 650; }
+    .quality-track { display: flex; width: 100%; height: 86px; align-items: flex-end; overflow: hidden; border-radius: 5px 5px 1px 1px; background: #f0f1f7; }
+    .quality-fill { width: 100%; min-height: 0; background: linear-gradient(180deg, #7a6df0, #5993ed); }
+    .quality-label { color: #8b95a8; font-size: 8px; white-space: nowrap; }
+    .feedback-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 23px 0 12px; }
+    .feedback-list-heading h2 { margin: 0; font-size: 18px; }
+    .feedback-list-heading span { color: #758198; font-size: 12px; }
+    .feedback-entry { margin: 11px 0; padding: 18px; }
+    .feedback-entry.resolved { border-left: 4px solid #36a372; }
+    .feedback-status-badge { padding: 5px 8px; border-radius: 999px; background: #eef0f5; color: #667188; font-weight: 800; }
+    .feedback-status-badge.resolved { background: #e9f8f0; color: #18764f; }
+    .feedback-resolution { margin-top: 14px; }
+    .feedback-resolution form { margin: 0; }
+    .feedback-resolution button { width: auto; min-height: 38px; margin: 0; padding: 0 13px; }
+    .feedback-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 14px; margin-bottom: 14px; color: #7a859a; font-size: 11px; }
+    .feedback-rating { padding: 5px 8px; border-radius: 999px; font-weight: 800; }
+    .feedback-rating.up { background: #e9f8f0; color: #18764f; }
+    .feedback-rating.down { background: #fff0f1; color: #a63b49; }
+    .feedback-category { padding: 5px 8px; border-radius: 999px; background: #f1f2fb; color: #5f5a9c; font-weight: 750; }
+    .feedback-detail { margin-top: 12px; }
+    .feedback-detail h3 { margin: 0 0 5px; color: #46536b; font-size: 11px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; }
+    .feedback-detail p { margin: 0; color: #303b54; font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .feedback-citations { margin: 7px 0 0; padding-left: 18px; color: #53617a; font-size: 12px; }
+    .feedback-citations li { margin: 5px 0; }
+    .feedback-citations blockquote { margin: 4px 0; padding-left: 9px; border-left: 2px solid #dcd9fb; color: #6f7b91; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .feedback-pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0; }
+    .feedback-pages .button { width: auto; min-height: 38px; margin: 0; padding: 0 13px; }
+    .feedback-empty { padding: 24px; border: 1px dashed #d9deea; border-radius: 16px; color: #66758d; background: rgba(255,255,255,.7); }
+    @media (max-width: 850px) {
+      .feedback-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .feedback-charts { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .feedback-admin-header { align-items: stretch; flex-direction: column; }
+      .feedback-admin-header .button { width: 100%; }
+      .feedback-filter-grid { grid-template-columns: 1fr; }
+      .daily-bars { gap: 1px; }
+      .daily-date { font-size: 7px; }
+      .quality-trend { gap: 3px; }
+      .quality-label { font-size: 7px; }
+      .feedback-entry { padding: 14px; }
+    }
+  </style>
+  <div class="feedback-admin">
+    <header class="feedback-admin-header">
+      <div>
+        <div class="admin-eyebrow">DocuQuery · Administration</div>
+        <h1>Feedback management</h1>
+        <p class="lede">Review actual user ratings alongside the original question, answer, and cited source snapshot. Feedback is not used to train or modify the model.</p>
+      </div>
+      <a class="button" href="{{ url_for('admin_feedback_export', **filter_query) }}">Export filtered CSV</a>
+    </header>
+
+    <form class="feedback-filters" method="get" action="{{ url_for('admin_feedback') }}">
+      <div class="feedback-filter-grid">
+        <div>
+          <label for="feedback-search">Search</label>
+          <input id="feedback-search" type="search" name="q" value="{{ filters.search }}" maxlength="200" placeholder="User, question, answer, comment">
+        </div>
+        <div>
+          <label for="feedback-rating">Rating</label>
+          <select id="feedback-rating" name="rating">
+            <option value="">All ratings</option>
+            <option value="up" {% if filters.rating == "up" %}selected{% endif %}>Positive</option>
+            <option value="down" {% if filters.rating == "down" %}selected{% endif %}>Negative</option>
+          </select>
+        </div>
+        <div>
+          <label for="feedback-reason-filter">Issue category</label>
+          <select id="feedback-reason-filter" name="reason">
+            <option value="">All categories</option>
+            {% for reason, label in reason_labels.items() %}
+              <option value="{{ reason }}" {% if filters.reason == reason %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="feedback-from">From</label>
+          <input id="feedback-from" type="date" name="from" value="{{ filters.start_date }}">
+        </div>
+        <div>
+          <label for="feedback-to">To</label>
+          <input id="feedback-to" type="date" name="to" value="{{ filters.end_date }}">
+        </div>
+        <div>
+          <label for="feedback-resolved">Status</label>
+          <select id="feedback-resolved" name="resolved">
+            <option value="">All statuses</option>
+            <option value="0" {% if filters.resolved == "0" %}selected{% endif %}>Unresolved</option>
+            <option value="1" {% if filters.resolved == "1" %}selected{% endif %}>Resolved</option>
+          </select>
+        </div>
+      </div>
+      <div class="feedback-filter-actions">
+        <button class="button" type="submit">Apply filters</button>
+        <a class="button secondary" href="{{ url_for('admin_feedback') }}">Clear</a>
+      </div>
+    </form>
+
+    <section class="feedback-charts" aria-label="Feedback analytics">
+      <article class="feedback-chart">
+        <h2>Feedback over time</h2>
+        <p>Daily positive and negative ratings over the last 30 days.</p>
+        <div class="daily-bars" role="img" aria-label="Daily positive and negative feedback for the last 30 days">
+          {% for day in analytics.daily %}
+            {% set max_count = analytics.daily_max if analytics.daily_max else 1 %}
+            <div class="daily-bar-column" title="{{ day.date }}: {{ day.positive }} positive, {{ day.negative }} negative">
+              <div class="daily-bar-stack">
+                <span class="daily-bar positive" style="height: {{ (day.positive / max_count * 100)|round }}%"></span>
+                <span class="daily-bar negative" style="height: {{ (day.negative / max_count * 100)|round }}%"></span>
+              </div>
+              <time class="daily-date" datetime="{{ day.date }}">{{ day.date[5:] }}</time>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="chart-legend">
+          <span><i class="legend-dot positive"></i>Positive</span>
+          <span><i class="legend-dot negative"></i>Negative</span>
+        </div>
+      </article>
+
+      <article class="feedback-chart">
+        <h2>Most common negative-feedback reasons</h2>
+        <p>Categories on negative ratings over the last 30 days.</p>
+        {% if analytics.negative_reasons %}
+          {% set max_reason_count = analytics.negative_reasons[0].count %}
+          <div class="reason-bars">
+            {% for item in analytics.negative_reasons %}
+              <div class="reason-row">
+                <span>{{ reason_labels.get(item.reason, "Not specified") }}</span>
+                <span class="reason-track"><i class="reason-fill" style="width: {{ (item.count / max_reason_count * 100)|round }}%"></i></span>
+                <strong class="reason-count">{{ item.count }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p>No negative feedback was recorded in this period.</p>
+        {% endif %}
+      </article>
+
+      <article class="feedback-chart">
+        <h2>Answer quality trend</h2>
+        <p>Positive share of weekly user ratings; this is observed feedback, not a calibrated model score.</p>
+        <div class="quality-trend" role="img" aria-label="Weekly percentage of feedback ratings that were positive">
+          {% for week in analytics.weekly %}
+            <div class="quality-week" title="Week of {{ week.week }}: {{ week.positive }} positive, {{ week.negative }} negative">
+              <strong>{% if week.positive_ratio is not none %}{{ week.positive_ratio }}%{% else %}—{% endif %}</strong>
+              <span class="quality-track"><i class="quality-fill" style="height: {{ week.positive_ratio if week.positive_ratio is not none else 0 }}%"></i></span>
+              <time class="quality-label" datetime="{{ week.week }}">{{ week.week[5:] }}</time>
+            </div>
+          {% endfor %}
+        </div>
+      </article>
+
+      <article class="feedback-chart">
+        <h2>Rating summary</h2>
+        <p>Overall totals across all recorded feedback.</p>
+        <div class="analytics-total">
+          <strong>{% if counts.feedback_total %}{{ counts.feedback_positive_ratio }}%{% else %}—{% endif %}</strong>
+          positive · {{ counts.feedback_total }} total ratings
+        </div>
+        <div class="bar-row">
+          <span>Positive</span>
+          <progress class="positive-bar" value="{{ counts.feedback_up }}" max="{{ counts.feedback_total if counts.feedback_total else 1 }}">{{ counts.feedback_up }}</progress>
+          <span class="bar-value">{{ counts.feedback_up }}</span>
+        </div>
+        <div class="bar-row">
+          <span>Negative</span>
+          <progress class="negative-bar" value="{{ counts.feedback_down }}" max="{{ counts.feedback_total if counts.feedback_total else 1 }}">{{ counts.feedback_down }}</progress>
+          <span class="bar-value">{{ counts.feedback_down }}</span>
+        </div>
+      </article>
+    </section>
+
+    <div class="feedback-list-heading">
+      <h2>User responses</h2>
+      <span>{{ total }} matching record{{ "" if total == 1 else "s" }} · page {{ page }} of {{ page_count }}</span>
+    </div>
+    {% if records %}
+      {% for record in records %}
+        <article class="feedback-entry{% if record.resolved %} resolved{% endif %}">
+          <header class="feedback-entry-head">
+            <span class="feedback-rating {{ record.rating }}">{{ "Positive" if record.rating == "up" else "Negative" }}</span>
+            {% if record.rating == "down" %}<span class="feedback-category">{{ record.reason_label }}</span>{% endif %}
+            <span class="feedback-status-badge{% if record.resolved %} resolved{% endif %}">{{ "Resolved" if record.resolved else "Unresolved" }}</span>
+            <span>{{ record.user_display_name }} · {{ record.user_email }} · User #{{ record.user_id }}</span>
+            <time datetime="{{ record.created_at }}">{{ record.created_at }}</time>
+            <span>Conversation #{{ record.conversation_id if record.conversation_id else "deleted" }} · Message #{{ record.message_id if record.message_id else "deleted" }}</span>
+          </header>
+          <section class="feedback-detail">
+            <h3>Original question</h3>
+            <p>{{ record.question }}</p>
+          </section>
+          <section class="feedback-detail">
+            <h3>AI answer</h3>
+            <p>{{ record.answer }}</p>
+          </section>
+          <section class="feedback-detail">
+            <h3>Cited sources</h3>
+            {% if record.sources is none %}
+              <p>Stored citation data is invalid and could not be displayed.</p>
+            {% elif record.sources %}
+              <ul class="feedback-citations">
+                {% for source in record.sources %}
+                  <li>
+                    <strong>[{{ source.get("reference", "Source") }}] {{ source.get("document_name", "Document") }}</strong>
+                    {% if source.get("page_number") %} · page {{ source.get("page_number") }}{% endif %}
+                    {% if source.get("chunk_reference") %} · {{ source.get("chunk_reference") }}{% endif %}
+                    {% if source.get("retrieval_score") is not none %} · retrieval score {{ "%.4f"|format(source.get("retrieval_score")) }}{% endif %}
+                    {% if source.get("snippet") %}<blockquote>{{ source.get("snippet") }}</blockquote>{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p>No cited sources were saved with this answer.</p>
+            {% endif %}
+          </section>
+          {% if record.comment %}
+            <section class="feedback-detail">
+              <h3>Written feedback</h3>
+              <p>{{ record.comment }}</p>
+            </section>
+          {% endif %}
+          <div class="feedback-resolution">
+            <form method="post" action="{{ url_for('resolve_admin_feedback', feedback_id=record.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="resolved" value="{{ '0' if record.resolved else '1' }}">
+              <button class="button{% if record.resolved %} secondary{% endif %}" type="submit">{{ "Reopen" if record.resolved else "Mark as resolved" }}</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+      {% if page_count > 1 %}
+        <nav class="feedback-pages" aria-label="Feedback pages">
+          {% if page > 1 %}
+            <a class="button secondary" href="{{ url_for('admin_feedback', page=page - 1, **filter_query) }}">Previous</a>
+          {% else %}
+            <span></span>
+          {% endif %}
+          <span>Page {{ page }} of {{ page_count }}</span>
+          {% if page < page_count %}
+            <a class="button secondary" href="{{ url_for('admin_feedback', page=page + 1, **filter_query) }}">Next</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="feedback-empty">No feedback records match these filters.</div>
+    {% endif %}
+  </div>
+{% endblock %}

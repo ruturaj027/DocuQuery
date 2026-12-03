@@ -1,0 +1,20 @@
+# Virtual environments and Python caches
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Secrets and local configuration
+.env
+
+# Local persistent data (SQLite database, uploads, secret key, sample PDFs).
+# This is provided at runtime through a mounted volume instead.
+data/
+
+# Version control and tooling
+.git/
+.gitignore
+
+# Local scratch files
+_test_upload.py

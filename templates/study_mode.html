@@ -1,0 +1,250 @@
+{% extends "layout.html" %}
+{% block title %}Study Mode · DocuQuery{% endblock %}
+{% block message_width %}wide{% endblock %}
+{% block content %}
+  {% macro study_citations(citations) %}
+    {% if citations %}
+      <div class="study-citations">
+        {% for source in citations %}
+          <a href="{{ url_for('preview_document', document_id=source.document_id) }}#page={{ source.page_number }}" target="_blank" rel="noopener">
+            [{{ source.reference }}] {{ source.document_name }}{% if source.page_number %} · p. {{ source.page_number }}{% endif %}
+          </a>
+          <details>
+            <summary>Source excerpt</summary>
+            <p>{{ source.snippet }}</p>
+          </details>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endmacro %}
+
+  <style>
+    .study-page { width: min(100%, 1040px); margin: 18px auto 0; }
+    .study-hero { padding: 27px; border: 1px solid #e8e7f7; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,.97), #f5f5ff); box-shadow: 0 15px 38px rgba(42,52,82,.05); }
+    .study-eyebrow { color: #7065e8; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
+    .study-hero h1 { margin-top: 9px; }
+    .study-hero .lede { max-width: 720px; margin-bottom: 0; }
+    .study-columns { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 16px; align-items: start; margin-top: 16px; }
+    .study-form, .study-set, .study-history { padding: 21px; border: 1px solid #e8ebf3; border-radius: 17px; background: rgba(255,255,255,.95); box-shadow: 0 10px 28px rgba(42,52,82,.04); }
+    .study-form h2, .study-set h2, .study-history h2 { margin: 0; font-size: 17px; }
+    .study-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+    .study-form label, .study-picker-title { display: block; margin: 13px 0 6px; color: #4d5b73; font-size: 12px; font-weight: 750; }
+    .study-form select, .study-form input[type="number"] { width: 100%; min-height: 43px; padding: 9px 10px; border: 1px solid #e1e5f0; border-radius: 10px; background: #fff; color: #202a3d; font: inherit; font-size: 13px; }
+    .study-picker-title { margin-top: 16px; }
+    .study-document-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-height: 240px; overflow-y: auto; }
+    .study-document-option { display: flex !important; align-items: flex-start; gap: 8px; min-width: 0; margin: 0 !important; padding: 10px; border: 1px solid #e8ebf3; border-radius: 11px; background: #fcfcff; cursor: pointer; }
+    .study-document-option input { width: 16px; height: 16px; flex: 0 0 auto; margin: 2px 0 0; accent-color: #7065e8; }
+    .study-document-option span { min-width: 0; color: #303752; font-size: 11px; overflow-wrap: anywhere; }
+    .study-document-option small { display: block; margin-top: 4px; color: #8992a6; font-size: 9px; }
+    .study-help { margin: 10px 0 0; color: #8992a6; font-size: 11px; line-height: 1.6; }
+    .study-submit { width: auto; min-width: 220px; padding: 0 16px; }
+    .study-error { margin-top: 13px; padding: 11px 13px; border-radius: 11px; background: #fff1f2; color: #9f1239; font-size: 13px; line-height: 1.5; }
+    .study-history { padding: 17px; }
+    .study-history-list { display: grid; gap: 8px; margin-top: 12px; }
+    .study-history-item { display: block; padding: 10px; border: 1px solid #e8ebf3; border-radius: 11px; background: #fcfcff; color: #43516c; }
+    .study-history-item:hover { border-color: #cbc6f2; text-decoration: none; }
+    .study-history-item strong { display: block; color: #303752; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+    .study-history-item small { display: block; margin-top: 4px; color: #8992a6; font-size: 9px; line-height: 1.5; }
+    .study-empty-history { margin: 12px 0 0; color: #8992a6; font-size: 12px; line-height: 1.6; }
+    .study-set { margin-top: 16px; }
+    .study-set-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .study-set-heading h2 { margin-top: 5px; font-size: 21px; }
+    .study-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .study-badge { padding: 5px 8px; border-radius: 999px; background: #f0efff; color: #625bd0; font-size: 10px; font-weight: 750; }
+    .study-item { margin-top: 15px; padding: 16px; border: 1px solid #e8ebf3; border-radius: 14px; background: #fff; }
+    .study-item h3 { margin: 0; color: #303752; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+    .study-item fieldset { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; border: 0; }
+    .study-item legend { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .study-choice { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border: 1px solid #e8ebf3; border-radius: 10px; color: #4d5b73; font-size: 12px; line-height: 1.55; cursor: pointer; }
+    .study-choice input { flex: 0 0 auto; margin: 2px 0 0; accent-color: #7065e8; }
+    .study-answer { margin-top: 12px; padding: 12px; border-radius: 11px; background: #f7f7ff; color: #4b5870; font-size: 12px; line-height: 1.65; white-space: pre-wrap; }
+    .study-answer.correct { background: #ecfdf3; color: #166534; }
+    .study-answer.incorrect { background: #fff1f2; color: #9f1239; }
+    .study-citations { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 7px; margin-top: 11px; }
+    .study-citations a { display: inline-flex; padding: 5px 8px; border: 1px solid #e2e4ef; border-radius: 999px; background: white; color: #625bd0; font-size: 10px; font-weight: 700; }
+    .study-citations a:hover { border-color: #c9c4f2; text-decoration: none; }
+    .study-citations details { flex-basis: 100%; color: #778198; font-size: 10px; }
+    .study-citations summary { cursor: pointer; }
+    .study-citations p { max-width: 720px; margin: 5px 0; color: #66758d; line-height: 1.6; white-space: pre-wrap; }
+    .study-score { margin-top: 14px; padding: 15px; border: 1px solid #dedbf8; border-radius: 13px; background: #f7f6ff; color: #4d4a84; }
+    .study-score strong { font-size: 20px; }
+    .study-submit-quiz { width: auto; min-width: 170px; padding: 0 15px; }
+    .study-attempt-history { margin-top: 19px; }
+    .study-attempt-history h3 { margin: 0 0 8px; font-size: 13px; }
+    .study-attempt-history table { width: 100%; border-collapse: collapse; }
+    .study-attempt-history th, .study-attempt-history td { padding: 8px 7px; border-bottom: 1px solid #edf0f5; color: #58667e; font-size: 10px; text-align: left; }
+    .study-attempt-history th { color: #758198; font-weight: 750; }
+    .study-attempt-history a { font-weight: 700; }
+    .study-note { margin: 14px 0 0; color: #8992a6; font-size: 10px; line-height: 1.6; }
+    .study-no-documents { margin-top: 14px; padding: 18px; border: 1px dashed #d9deea; border-radius: 13px; color: #66758d; font-size: 13px; line-height: 1.6; }
+    @media (max-width: 850px) {
+      .study-columns { grid-template-columns: 1fr; }
+      .study-history-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .study-hero, .study-form, .study-set { padding: 17px; }
+      .study-form-grid, .study-document-picker, .study-history-list { grid-template-columns: 1fr; }
+      .study-submit, .study-submit-quiz { width: 100%; }
+      .study-set-heading { flex-direction: column; }
+    }
+  </style>
+
+  <div class="study-page">
+    <section class="study-hero">
+      <div class="study-eyebrow">Learn from your own sources</div>
+      <h1>Study Mode</h1>
+      <p class="lede">Create quizzes, flashcards, interview practice, definitions, and chapter summaries from your ready PDFs. Every study item is linked to the exact excerpt used to generate it.</p>
+    </section>
+
+    <div class="study-columns">
+      <section class="study-form">
+        <h2>Create study material</h2>
+        {% if documents %}
+          <form method="post" action="{{ url_for('study_mode') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="study-form-grid">
+              <div>
+                <label for="study-mode">Format</label>
+                <select id="study-mode" name="mode">
+                  {% for value, label in mode_labels.items() %}
+                    <option value="{{ value }}" {% if mode == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="study-difficulty">Difficulty</label>
+                <select id="study-difficulty" name="difficulty">
+                  {% for option in difficulty_options %}
+                    <option value="{{ option }}" {% if difficulty == option %}selected{% endif %}>{{ option|title }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div>
+                <label for="study-item-count">Number of items</label>
+                <input id="study-item-count" type="number" name="item_count" min="1" max="{{ max_items }}" value="{{ item_count }}" required>
+              </div>
+            </div>
+            <div class="study-picker-title">Choose your ready PDFs</div>
+            <div class="study-document-picker">
+              {% for document in documents %}
+                <label class="study-document-option">
+                  <input type="checkbox" name="document_ids" value="{{ document.id }}" {% if document.id in selected_document_ids %}checked{% endif %}>
+                  <span>{{ document.original_name }}<small>{% if document.page_count %}{{ document.page_count }} pages · {% endif %}{{ (document.size_bytes / 1048576)|round(2) }} MB</small></span>
+                </label>
+              {% endfor %}
+            </div>
+            <p class="study-help">Select 1–{{ max_documents }} PDFs and 1–{{ max_items }} items. Questions, answers, and explanations are generated from extracted PDF text only.</p>
+            <button class="button study-submit" type="submit">Generate study material</button>
+          </form>
+        {% else %}
+          <div class="study-no-documents">Upload and process a PDF before creating study material.</div>
+          <a class="button study-submit" href="{{ url_for('dashboard') }}#upload-form">Go to document library</a>
+        {% endif %}
+        {% if error_message %}<div class="study-error" role="alert">{{ error_message }}</div>{% endif %}
+      </section>
+
+      <aside class="study-history">
+        <h2>Recent study sets</h2>
+        {% if study_sets %}
+          <div class="study-history-list">
+            {% for study_set in study_sets %}
+              <a class="study-history-item" href="{{ url_for('study_mode', set_id=study_set.id) }}">
+                <strong>{{ study_set.title }}</strong>
+                <small>{{ mode_labels.get(study_set.mode, study_set.mode) }} · {{ study_set.difficulty|title }} · {{ study_set.created_at }}</small>
+                {% if study_set.latest_score is not none %}<small>Latest quiz score: {{ "%.1f"|format(study_set.latest_score) }}%</small>{% endif %}
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="study-empty-history">Your saved study sets and quiz scores will appear here.</p>
+        {% endif %}
+      </aside>
+    </div>
+
+    {% if active_set %}
+      {% set material = active_set.material %}
+      <article class="study-set">
+        <header class="study-set-heading">
+          <div>
+            <div class="study-eyebrow">{{ material.mode_label }}</div>
+            <h2>{{ material.title }}</h2>
+          </div>
+          <div class="study-badges">
+            <span class="study-badge">{{ material.difficulty|title }}</span>
+            <span class="study-badge">{{ material["items"]|length }} items</span>
+            <span class="study-badge">{{ material.analysis_scope|replace('_', ' ')|title }}</span>
+          </div>
+        </header>
+
+        {% if material.mode == "quiz" and not attempt %}
+          <form method="post" action="{{ url_for('submit_study_attempt', study_set_id=active_set.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {% for item in material["items"] %}
+              {% set question_index = loop.index0 %}
+              <section class="study-item">
+                <h3>{{ loop.index }}. {{ item.front }}</h3>
+                <fieldset>
+                  <legend class="sr-only">Choose an answer for question {{ loop.index }}</legend>
+                  {% for option in item.options %}
+                    <label class="study-choice">
+                      <input type="radio" name="answer_{{ question_index }}" value="{{ loop.index0 }}">
+                      <span>{{ option }}</span>
+                    </label>
+                  {% endfor %}
+                </fieldset>
+                {{ study_citations(item.citations) }}
+              </section>
+            {% endfor %}
+            <button class="button study-submit-quiz" type="submit">Submit answers</button>
+          </form>
+        {% else %}
+          {% for item in material["items"] %}
+            <section class="study-item">
+              {% if material.mode == "quiz" %}
+                {% set selected_answer = attempt.answers[loop.index0] %}
+                <h3>{{ loop.index }}. {{ item.front }}</h3>
+                <div class="study-answer {{ 'correct' if selected_answer == item.correct_index else 'incorrect' }}">
+                  <strong>{{ "Correct" if selected_answer == item.correct_index else "Review this answer" }}</strong><br>
+                  Your answer:
+                  {% if selected_answer is not none and selected_answer < item.options|length %}{{ item.options[selected_answer] }}{% else %}Unanswered{% endif %}<br>
+                  Correct answer: {{ item.back }}<br>
+                  {{ item.explanation }}
+                </div>
+              {% else %}
+                <h3>{{ loop.index }}. {{ item.front }}</h3>
+                <div class="study-answer"><strong>Answer</strong><br>{{ item.back }}<br><br><strong>Explanation</strong><br>{{ item.explanation }}</div>
+              {% endif %}
+              {{ study_citations(item.citations) }}
+            </section>
+          {% endfor %}
+        {% endif %}
+
+        {% if attempt %}
+          <div class="study-score" role="status">
+            <strong>{{ attempt.correct_answers }} / {{ attempt.total_questions }} · {{ "%.1f"|format(attempt.score_percent) }}%</strong>
+            <div>Score based on the saved answer key. Review the cited passages for each explanation.</div>
+          </div>
+        {% endif %}
+
+        {% if attempts %}
+          <section class="study-attempt-history">
+            <h3>Quiz attempts</h3>
+            <table>
+              <thead><tr><th>Attempt</th><th>Score</th><th>Date</th></tr></thead>
+              <tbody>
+                {% for saved_attempt in attempts %}
+                  <tr>
+                    <td><a href="{{ url_for('study_mode', set_id=active_set.id, attempt_id=saved_attempt.id) }}">View results</a></td>
+                    <td>{{ saved_attempt.correct_answers }} / {{ saved_attempt.total_questions }} · {{ "%.1f"|format(saved_attempt.score_percent) }}%</td>
+                    <td>{{ saved_attempt.created_at }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+        {% endif %}
+        <p class="study-note">Study content is generated from the excerpts shown in its citations. Quiz scoring checks the saved generated answer key; it is not an independent evaluation of factual correctness.</p>
+      </article>
+    {% endif %}
+  </div>
+{% endblock %}

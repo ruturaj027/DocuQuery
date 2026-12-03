@@ -1,0 +1,21 @@
+version: v1.1.0
+
+# ACR Task definition: build the DocuQuery image and push it to Azure Container
+# Registry. Register it once with a Git commit trigger so every push to the
+# tracked branch rebuilds and republishes the image inside Azure:
+#
+#   az acr task create \
+#     --name docuquery-build \
+#     --registry <ACR_NAME> \
+#     --file azure/acr-task.yaml \
+#     --context <GIT_REPO_URL>#<BRANCH> \
+#     --git-access-token <PAT> \
+#     --commit-trigger-enabled true
+#
+# With App Service continuous deployment enabled (see azure/deploy.ps1), the
+# ACR webhook redeploys the Web App automatically after each push.
+steps:
+  - build: -t {{.Run.Registry}}/docuquery:{{.Run.ID}} -t {{.Run.Registry}}/docuquery:latest .
+  - push:
+      - {{.Run.Registry}}/docuquery:{{.Run.ID}}
+      - {{.Run.Registry}}/docuquery:latest

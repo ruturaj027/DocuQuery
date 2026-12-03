@@ -1,0 +1,28 @@
+services:
+  app:
+    build: .
+    image: docuquery:local
+    # Local development reads its secrets from .env. On Azure, secrets come from
+    # App Service application settings instead (never bake .env into the image).
+    env_file:
+      - .env
+    environment:
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    # SQLite database, uploads, and the session secret live under ./data.
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=4)"
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s

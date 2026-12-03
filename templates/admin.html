@@ -1,0 +1,72 @@
+{% extends "layout.html" %}
+{% block title %}Admin · DocuQuery{% endblock %}
+{% block message_width %}wide{% endblock %}
+{% block content %}
+  <div class="admin-dashboard">
+    <section class="admin-heading">
+      <div class="admin-eyebrow">DocuQuery · Administration</div>
+      <h1>Platform overview</h1>
+      <p class="lede">Usage and processing totals are drawn from stored platform records. Active users are users with a document, conversation message, or feedback event in the last 30 days.</p>
+      <div class="actions">
+        <a class="button" href="{{ url_for('admin_feedback') }}">Review user feedback</a>
+      </div>
+    </section>
+
+    <section class="admin-stat-grid" aria-label="Platform totals">
+      <article class="admin-stat"><strong>{{ counts.users }}</strong><span>Registered users</span></article>
+      <article class="admin-stat"><strong>{{ counts.active_users }}</strong><span>Active users · 30 days</span></article>
+      <article class="admin-stat"><strong>{{ counts.documents }}</strong><span>Uploaded documents</span></article>
+      <article class="admin-stat"><strong>{{ counts.documents_ready }}</strong><span>Successfully processed</span></article>
+      <article class="admin-stat"><strong>{{ counts.documents_failed }}</strong><span>Failed processing</span></article>
+      <article class="admin-stat"><strong>{{ counts.conversations }}</strong><span>Conversations</span></article>
+      <article class="admin-stat"><strong>{{ counts.questions }}</strong><span>Questions asked</span></article>
+      <article class="admin-stat"><strong>{{ counts.ai_responses }}</strong><span>AI responses</span></article>
+      <article class="admin-stat"><strong>{{ counts.feedback_up }}</strong><span>Positive feedback</span></article>
+      <article class="admin-stat"><strong>{{ counts.feedback_down }}</strong><span>Negative feedback</span></article>
+    </section>
+
+    <div class="analytics-grid">
+      <section class="analytics-panel" aria-labelledby="feedback-analytics-title">
+        <h2 id="feedback-analytics-title">Answer feedback</h2>
+        <p>Ratings are stored with their question, answer, category, and cited source snapshot.</p>
+        <div class="analytics-total">
+          <strong>{% if counts.feedback_total %}{{ counts.feedback_positive_ratio }}%{% else %}—{% endif %}</strong>
+          positive · {{ counts.feedback_total }} total responses
+        </div>
+        <div class="bar-row">
+          <span>Positive</span>
+          <progress class="positive-bar" value="{{ counts.feedback_up }}" max="{{ counts.feedback_total if counts.feedback_total else 1 }}">{{ counts.feedback_up }}</progress>
+          <span class="bar-value">{{ counts.feedback_up }}</span>
+        </div>
+        <div class="bar-row">
+          <span>Negative</span>
+          <progress class="negative-bar" value="{{ counts.feedback_down }}" max="{{ counts.feedback_total if counts.feedback_total else 1 }}">{{ counts.feedback_down }}</progress>
+          <span class="bar-value">{{ counts.feedback_down }}</span>
+        </div>
+        <p class="analytics-footnote">These are observed user ratings, not a model-quality probability or automatic training signal.</p>
+      </section>
+
+      <section class="analytics-panel" aria-labelledby="processing-analytics-title">
+        <h2 id="processing-analytics-title">Document processing</h2>
+        <p>Current status of uploaded documents across all users.</p>
+        <div class="analytics-total"><strong>{{ counts.documents_ready }}</strong> ready · {{ counts.documents }} total documents</div>
+        {% for status, label, value in [
+          ("pending", "Pending", counts.documents_pending),
+          ("processing", "Processing", counts.documents_processing),
+          ("ready", "Ready", counts.documents_ready),
+          ("failed", "Failed", counts.documents_failed)
+        ] %}
+          <div class="bar-row">
+            <span>{{ label }}</span>
+            <progress value="{{ value }}" max="{{ counts.documents if counts.documents else 1 }}">{{ value }}</progress>
+            <span class="bar-value">{{ value }}</span>
+          </div>
+        {% endfor %}
+        <p class="analytics-footnote">
+          Processing events recorded: {{ counts.processing_records_total }}
+          ({{ counts.processing_records_ready }} successful, {{ counts.processing_records_failed }} failed).
+        </p>
+      </section>
+    </div>
+  </div>
+{% endblock %}

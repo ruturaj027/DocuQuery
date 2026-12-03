@@ -1,0 +1,450 @@
+{% extends "layout.html" %}
+{% block title %}Dashboard · DocuQuery{% endblock %}
+{% block message_width %}wide{% endblock %}
+{% block content %}
+  <style>
+    .dashboard-section { margin-top: 20px; }
+    .upload-zone {
+      display: grid;
+      min-height: 150px;
+      place-content: center;
+      padding: 22px;
+      border: 1px dashed #b9b5ed;
+      border-radius: 16px;
+      background: #fafaff;
+      color: #625bd0;
+      text-align: center;
+      cursor: pointer;
+    }
+    .upload-zone.dragging { border-color: #655bd2; background: #f0efff; }
+    .upload-zone strong { font-size: 15px; }
+    .upload-zone span { margin-top: 7px; color: #778198; font-size: 12px; }
+    .upload-controls { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+    .upload-controls .button { width: auto; margin: 0; padding: 0 18px; }
+    .upload-progress { width: 100%; margin-top: 14px; accent-color: #7065e8; }
+    .upload-message { min-height: 20px; margin-top: 8px; color: #66758d; font-size: 13px; }
+    .library-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .library-heading h2, .dashboard-section h2 { margin: 0; font-size: 19px; letter-spacing: -.4px; }
+    .library-search { max-width: 260px; }
+    .document-list { display: grid; gap: 10px; margin-top: 16px; }
+    .document-card {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      border: 1px solid #e8ebf3;
+      border-radius: 14px;
+      background: white;
+    }
+    .file-badge {
+      display: grid;
+      width: 42px;
+      height: 46px;
+      place-items: center;
+      border-radius: 11px;
+      background: #f0efff;
+      color: #655bd2;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .file-badge.pdf-badge { gap: 1px; background: #fff0f1; color: #d84f61; }
+    .pdf-badge svg { width: 19px; height: 21px; }
+    .pdf-badge span { font-size: 8px; line-height: 1; }
+    .document-name { overflow-wrap: anywhere; font-size: 14px; font-weight: 700; }
+    .document-meta { margin-top: 5px; color: #8992a6; font-size: 12px; }
+    .document-status { display: inline-block; margin-top: 7px; font-size: 11px; font-weight: 700; }
+    .document-status.ready { color: #16835d; }
+    .document-status.failed { color: #b4233b; }
+    .document-status.pending, .document-status.processing { color: #916b00; }
+    .document-error { margin-top: 4px; color: #9f1239; font-size: 11px; }
+    .document-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .document-actions form { margin: 0; }
+    .document-actions .button { min-height: 36px; padding: 0 12px; }
+    .document-insights {
+      grid-column: 1 / -1;
+      margin: 0 0 0 58px;
+      padding: 15px 16px;
+      border: 1px solid #e8e7f7;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #fcfbff, #f8faff);
+      color: #526078;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .document-insights h3 { margin: 0; color: #303752; font-size: 13px; }
+    .document-insights p { margin: 8px 0 0; }
+    .insight-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .insight-state { color: #777f94; font-size: 11px; font-weight: 700; }
+    .insight-meta { color: #848ca0; font-size: 11px; }
+    .insight-topic { color: #373e5b; font-weight: 750; }
+    .insight-tags, .insight-questions, .insight-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .insight-tag { padding: 4px 8px; border: 1px solid #e4e3f3; border-radius: 999px; background: white; color: #666d86; font-size: 10px; }
+    .insight-questions a, .insight-actions a { display: inline-flex; align-items: center; padding: 7px 10px; border: 1px solid #e2e4ef; border-radius: 9px; background: white; color: #625bd0; font-size: 11px; font-weight: 650; }
+    .insight-questions a:hover, .insight-actions a:hover { border-color: #c9c4f2; text-decoration: none; }
+    .insight-section-label { margin-top: 12px !important; color: #414a64; font-size: 11px; font-weight: 750; }
+    .insight-recommendations { margin: 5px 0 0; padding-left: 18px; }
+    .insight-note { color: #858da0; font-size: 10px; }
+    .insight-retry { margin-top: 10px; }
+    .insight-retry .button { width: auto; min-height: 34px; margin-top: 0; padding: 0 11px; }
+    .replace-label { position: relative; cursor: pointer; }
+    .replace-label input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .empty-library { margin-top: 16px; padding: 20px; border: 1px dashed #d9deea; border-radius: 14px; color: #66758d; }
+    @media (max-width: 600px) {
+      .library-heading { align-items: stretch; flex-direction: column; }
+      .library-search { max-width: none; }
+      .document-card { grid-template-columns: 42px minmax(0, 1fr); }
+      .document-actions { grid-column: 2; justify-content: flex-start; }
+    }
+  </style>
+
+  <section class="card wide">
+    <h1>Hello, {{ current_user.display_name }}</h1>
+    <p class="lede">Your uploaded documents are stored and searched in a private collection for your account.</p>
+    <div class="stats">
+      <div class="stat"><b>{{ counts.documents }}</b><span>Your documents</span></div>
+      <div class="stat"><b>{{ counts.conversations }}</b><span>Conversations</span></div>
+      <div class="stat"><b>{{ counts.questions }}</b><span>Questions</span></div>
+    </div>
+    <div class="actions">
+      <a class="button" href="{{ url_for('home') }}">Ask a question</a>
+      <a class="button secondary" href="{{ url_for('research_studio') }}">Open Research Studio</a>
+      <a class="button secondary" href="{{ url_for('study_mode') }}">Open Study Mode</a>
+    </div>
+  </section>
+
+  <section class="card wide dashboard-section" aria-labelledby="upload-heading">
+    <h2 id="upload-heading">Upload documents</h2>
+    <p class="lede">Choose PDF, DOCX, TXT, or CSV files. Each file can be up to 50 MB.</p>
+    <form id="upload-form" method="post" action="{{ url_for('upload_documents') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input id="files" name="files" type="file" accept=".pdf,.docx,.txt,.csv" multiple hidden>
+      <label id="upload-zone" class="upload-zone" for="files">
+        <strong>Drop files here or browse</strong>
+        <span>PDF · DOCX · TXT · CSV</span>
+      </label>
+      <div class="upload-controls">
+        <span id="selected-files" class="document-meta">No files selected</span>
+        <button id="upload-button" class="button" type="submit">Upload selected files</button>
+      </div>
+      <progress id="upload-progress" class="upload-progress" value="0" max="100" hidden></progress>
+      <div id="upload-message" class="upload-message" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section class="card wide dashboard-section" aria-labelledby="library-heading">
+    <div class="library-heading">
+      <h2 id="library-heading">My documents</h2>
+      {% if documents %}
+        <input id="document-search" class="library-search" type="search" placeholder="Search documents" aria-label="Search documents">
+        <select id="status-filter" class="library-search" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="ready">Ready</option>
+          <option value="processing">Processing</option>
+          <option value="pending">Pending</option>
+          <option value="failed">Failed</option>
+        </select>
+      {% endif %}
+    </div>
+    {% if documents %}
+      <div id="document-list" class="document-list">
+        {% for document in documents %}
+          <article class="document-card" data-search="{{ document.original_name|lower }}" data-status="{{ document.status }}">
+            {% if document.file_type == 'pdf' %}
+              <div class="file-badge pdf-badge" aria-hidden="true">
+                <svg viewBox="0 0 20 22" fill="none">
+                  <path d="M4 1.5h8l4 4v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <path d="M12 1.8v4h4M5.5 13h9M5.5 16h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <span>PDF</span>
+              </div>
+            {% else %}
+              <div class="file-badge" aria-hidden="true">{{ document.file_type }}</div>
+            {% endif %}
+            <div>
+              <div class="document-name">{{ document.original_name }}</div>
+              <div class="document-meta">
+                {{ (document.size_bytes / 1048576)|round(2) }} MB · Uploaded {{ document.uploaded_at[:10] }}
+              </div>
+              <div class="document-meta">{{ document.indexed_chunks }} indexed chunk(s)</div>
+              <div class="document-status {{ document.status }}">{{ document.status|capitalize }}</div>
+              {% if document.error_message %}<div class="document-error">{{ document.error_message }}</div>{% endif %}
+            </div>
+            <div class="document-actions">
+              {% if document.file_type == 'pdf' %}
+                <a class="button secondary" href="{{ url_for('preview_document', document_id=document.id) }}" target="_blank" rel="noopener">Preview</a>
+              {% endif %}
+              <form method="post" action="{{ url_for('replace_document', document_id=document.id) }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="button secondary replace-label">
+                  Re-upload
+                  <input class="replace-input" name="files" type="file" accept=".pdf,.docx,.txt,.csv" aria-label="Re-upload {{ document.original_name }}">
+                </label>
+              </form>
+              {% if document.status == 'failed' %}
+                <form method="post" action="{{ url_for('retry_document', document_id=document.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button secondary" type="submit">Retry</button>
+                </form>
+              {% endif %}
+              {% if document.status == 'ready' %}
+                <form class="reprocess-form" method="post" action="{{ url_for('reprocess_document', document_id=document.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button class="button secondary" type="submit">Reprocess</button>
+                </form>
+              {% endif %}
+              <form class="delete-form" method="post" action="{{ url_for('delete_document', document_id=document.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="button secondary" type="submit">Delete</button>
+              </form>
+            </div>
+            {% if document.file_type == 'pdf' %}
+              <section class="document-insights" aria-label="Document intelligence for {{ document.original_name }}">
+                <div class="insight-heading">
+                  <h3>Document intelligence</h3>
+                  <span class="insight-state">{{ document.analysis_status|replace('_', ' ')|capitalize }}</span>
+                </div>
+                {% if document.analysis_status == 'processing' %}
+                  <p>Generating a summary and document-specific questions from the extracted PDF text...</p>
+                {% elif document.analysis_status == 'failed' %}
+                  <p class="document-error">{{ document.analysis_error }}</p>
+                  <form class="insight-retry" method="post" action="{{ url_for('analyze_document', document_id=document.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="button secondary" type="submit">Try AI analysis again</button>
+                  </form>
+                {% elif document.analysis_status == 'not_started' %}
+                  <p>AI insights have not been generated for this existing PDF yet.</p>
+                  <form class="insight-retry" method="post" action="{{ url_for('analyze_document', document_id=document.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="button secondary" type="submit">Generate AI insights</button>
+                  </form>
+                {% elif document.insights %}
+                  <p class="insight-meta">
+                    {{ document.page_count }} PDF page(s) · Title from {{ document.insights.title_source|replace('_', ' ') }}
+                    {% if document.insights.metadata.author %} · {{ document.insights.metadata.author }}{% endif %}
+                    {% if document.insights.analysis_scope == 'representative_page_excerpts' %} · Based on representative page excerpts{% endif %}
+                  </p>
+                  <p><strong>Document title:</strong> {{ document.insights.title }}</p>
+                  <p class="insight-topic">Main topic: {{ document.insights.main_topic }}</p>
+                  <p><strong>Summary:</strong> {{ document.insights.summary }}</p>
+                  {% if document.insights.key_topics %}
+                    <p class="insight-section-label">Key topics</p>
+                    <div class="insight-tags">
+                      {% for topic in document.insights.key_topics %}<span class="insight-tag">{{ topic }}</span>{% endfor %}
+                    </div>
+                  {% endif %}
+                  {% if document.insights.keywords %}
+                    <p class="insight-section-label">Keywords</p>
+                    <div class="insight-tags">
+                      {% for keyword in document.insights.keywords %}<span class="insight-tag">{{ keyword }}</span>{% endfor %}
+                    </div>
+                  {% endif %}
+                  {% if document.insights.recommended_actions %}
+                    <p class="insight-section-label">Recommended next steps</p>
+                    <ul class="insight-recommendations">
+                      {% for action in document.insights.recommended_actions %}<li>{{ action }}</li>{% endfor %}
+                    </ul>
+                  {% endif %}
+                  {% if document.insights.suggested_questions %}
+                    <p class="insight-section-label">Suggested questions · click to draft in chat</p>
+                    <div class="insight-questions">
+                      {% for question in document.insights.suggested_questions %}
+                        <a href="{{ url_for('home', question=question) }}">{{ question }}</a>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                  <p class="insight-note">Chat drafts open with this question; answers currently search your full document library.</p>
+                  <p class="insight-section-label">Quick actions</p>
+                  <div class="insight-actions">
+                    <a href="{{ url_for('home', question='Summarize ' ~ document.insights.title) }}">Summarize</a>
+                    <a href="{{ url_for('home', question='Explain ' ~ document.insights.title ~ ' in simple terms') }}">Explain</a>
+                    <a href="{{ url_for('home', question='Extract the key points from ' ~ document.insights.title) }}">Extract key points</a>
+                    <a href="{{ url_for('home', question='Identify important concepts in ' ~ document.insights.title) }}">Find concepts</a>
+                    <a href="{{ url_for('home', question='Generate study questions from ' ~ document.insights.title) }}">Generate questions</a>
+                    <a href="{{ url_for('home') }}">Start asking</a>
+                  </div>
+                {% else %}
+                  <p>AI insights are not available for this document yet.</p>
+                {% endif %}
+              </section>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+      <div id="no-search-results" class="empty-library" hidden>No matching documents.</div>
+    {% else %}
+      <div class="empty-library">
+        <strong>Your document library is empty.</strong>
+        <p>Upload a supported file to create your private searchable collection.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <script>
+    const uploadForm = document.getElementById("upload-form");
+    const fileInput = document.getElementById("files");
+    const dropZone = document.getElementById("upload-zone");
+    const uploadButton = document.getElementById("upload-button");
+    const uploadProgress = document.getElementById("upload-progress");
+    const uploadMessage = document.getElementById("upload-message");
+    const selectedFiles = document.getElementById("selected-files");
+
+    fileInput.addEventListener("change", () => {
+      selectedFiles.textContent = fileInput.files.length
+        ? `${fileInput.files.length} file(s) selected`
+        : "No files selected";
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.add("dragging");
+      });
+    });
+    ["dragleave", "drop"].forEach((eventName) => {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.remove("dragging");
+      });
+    });
+    dropZone.addEventListener("drop", (event) => {
+      fileInput.files = event.dataTransfer.files;
+      fileInput.dispatchEvent(new Event("change"));
+    });
+
+    uploadForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const files = Array.from(fileInput.files);
+      if (!files.length) {
+        uploadMessage.textContent = "Choose one or more files first.";
+        return;
+      }
+
+      uploadButton.disabled = true;
+      uploadProgress.hidden = false;
+      uploadMessage.textContent = "Starting upload...";
+      const token = uploadForm.querySelector('[name="csrf_token"]').value;
+      const results = new Array(files.length);
+      const transferred = files.map(() => 0);
+      const totalBytes = files.reduce((total, file) => total + file.size, 0);
+      let nextFile = 0;
+      let completed = 0;
+      const updateProgress = () => {
+        const transferredBytes = transferred.reduce((total, value) => total + value, 0);
+        uploadProgress.value = totalBytes
+          ? Math.round(transferredBytes * 100 / totalBytes)
+          : 100;
+      };
+      const uploadFile = (file, index) => new Promise((resolve) => {
+        const data = new FormData();
+        data.append("csrf_token", token);
+        data.append("files", file, file.name);
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", uploadForm.action);
+        xhr.setRequestHeader("Accept", "application/json");
+        xhr.upload.addEventListener("progress", (progressEvent) => {
+          if (progressEvent.lengthComputable) {
+            transferred[index] = Math.min(
+              file.size,
+              Math.round(file.size * progressEvent.loaded / progressEvent.total)
+            );
+            updateProgress();
+          }
+        });
+        xhr.upload.addEventListener("load", () => {
+          transferred[index] = file.size;
+          updateProgress();
+          uploadMessage.textContent = `Upload sent; processing ${file.name}...`;
+        });
+        xhr.addEventListener("load", () => {
+          let payload = {};
+          try {
+            payload = JSON.parse(xhr.responseText);
+          } catch (_error) {
+            payload = { error: "The server returned an unreadable response." };
+          }
+          const item = payload.results ? payload.results[0] : null;
+          resolve({
+            ok: xhr.status >= 200 && xhr.status < 300 && item && item.status === "ready",
+            name: file.name,
+            message: item ? (item.error || item.status) : payload.error,
+            analysisError: item ? item.analysis_error : null
+          });
+        });
+        xhr.addEventListener("error", () => resolve({
+          ok: false,
+          name: file.name,
+          message: "Upload connection failed."
+        }));
+        xhr.send(data);
+      });
+
+      const worker = async () => {
+        while (nextFile < files.length) {
+          const index = nextFile;
+          nextFile += 1;
+          uploadMessage.textContent = `Uploading and processing ${index + 1} of ${files.length}...`;
+          results[index] = await uploadFile(files[index], index);
+          completed += 1;
+          uploadMessage.textContent = `${completed} of ${files.length} document(s) processed...`;
+        }
+      };
+      const workerCount = Math.min(3, files.length);
+      await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+      const failed = results.filter((result) => !result.ok);
+      const analysisIssues = results.filter((result) => result.analysisError);
+      const summary = failed.length
+        ? `${results.length - failed.length} uploaded; ${failed.length} failed: ${failed.map((item) => item.message).join("; ")}`
+        : `${results.length} document(s) uploaded and processed.`;
+      uploadMessage.textContent = analysisIssues.length
+        ? `${summary} AI insights were unavailable for: ${analysisIssues.map((item) => `${item.name} (${item.analysisError})`).join("; ")}`
+        : summary;
+      uploadButton.disabled = false;
+      if (!failed.length) uploadProgress.value = 100;
+      window.setTimeout(() => window.location.reload(), 900);
+    });
+
+    document.querySelectorAll(".delete-form").forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (!window.confirm("Delete this document and its indexed chunks?")) {
+          event.preventDefault();
+        }
+      });
+    });
+    document.querySelectorAll(".reprocess-form").forEach((form) => {
+      form.addEventListener("submit", (event) => {
+        if (!window.confirm("Reprocess this document and replace its current index?")) {
+          event.preventDefault();
+        }
+      });
+    });
+    document.querySelectorAll(".replace-input").forEach((input) => {
+      input.addEventListener("change", () => {
+        if (input.files.length) input.form.submit();
+      });
+    });
+
+    const documentSearch = document.getElementById("document-search");
+    const statusFilter = document.getElementById("status-filter");
+    function applyLibraryFilter() {
+      const query = documentSearch.value.trim().toLowerCase();
+      const status = statusFilter.value;
+      const cards = Array.from(document.querySelectorAll(".document-card"));
+      let visible = 0;
+      cards.forEach((card) => {
+        const matchesName = card.dataset.search.includes(query);
+        const matchesStatus = !status || card.dataset.status === status;
+        const matches = matchesName && matchesStatus;
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      document.getElementById("no-search-results").hidden = visible > 0;
+    }
+    if (documentSearch && statusFilter) {
+      documentSearch.addEventListener("input", applyLibraryFilter);
+      statusFilter.addEventListener("change", applyLibraryFilter);
+    }
+  </script>
+{% endblock %}

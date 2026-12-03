@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% block title %}Access denied · DocuQuery{% endblock %}
+{% block content %}
+  <section class="card">
+    <h1>You cannot open this page</h1>
+    <p class="lede">Your account does not have administrator access. If you reached this from a document link, that record belongs to another user or does not exist.</p>
+    <div class="actions">
+      <a class="button" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+    </div>
+  </section>
+{% endblock %}

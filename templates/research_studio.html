@@ -1,0 +1,197 @@
+{% extends "layout.html" %}
+{% block title %}Research Studio · DocuQuery{% endblock %}
+{% block message_width %}wide{% endblock %}
+{% block content %}
+  {% macro report_citation_links(citations, compact=false) %}
+    <div class="report-citations">
+      {% for source in citations %}
+        <div class="report-source-ref">
+          <a class="report-citation" href="{{ url_for('preview_document', document_id=source.document_id) }}#page={{ source.page_number }}" target="_blank" rel="noopener">[{{ source.reference }}] {% if not compact %}{{ source.document_name }} · {% endif %}p. {{ source.page_number }}</a>
+          <details class="report-excerpt">
+            <summary>View excerpt</summary>
+            <p>{{ source.snippet }}</p>
+          </details>
+        </div>
+      {% endfor %}
+    </div>
+  {% endmacro %}
+
+  <style>
+    .research-page { width: min(100%, 980px); margin: 14px auto 0; }
+    .research-hero { padding: 28px; border: 1px solid #e8e7f7; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,.97), #f5f5ff); box-shadow: 0 15px 38px rgba(42,52,82,.05); }
+    .research-eyebrow { color: #7065e8; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
+    .research-hero h1 { margin-top: 9px; }
+    .research-hero .lede { max-width: 700px; margin-bottom: 0; }
+    .research-form, .report-card { margin-top: 16px; padding: 24px; border: 1px solid #e8ebf3; border-radius: 18px; background: rgba(255,255,255,.95); box-shadow: 0 10px 28px rgba(42,52,82,.04); }
+    .research-form h2, .report-card h2 { margin: 0; font-size: 17px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+    .form-grid label, .document-picker-title { display: block; margin: 14px 0 6px; color: #4d5b73; font-size: 12px; font-weight: 750; }
+    .research-form select { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #e1e5f0; border-radius: 11px; background: white; color: #202a3d; font: inherit; }
+    .research-help { margin: 10px 0 0; color: #8992a6; font-size: 11px; line-height: 1.6; }
+    .document-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 330px; overflow-y: auto; }
+    .document-option { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px; border: 1px solid #e8ebf3; border-radius: 12px; background: #fcfcff; cursor: pointer; }
+    .document-option input { width: 17px; height: 17px; flex: 0 0 auto; margin: 2px 0 0; accent-color: #7065e8; }
+    .document-option span { min-width: 0; }
+    .document-option strong { display: block; overflow-wrap: anywhere; color: #303752; font-size: 12px; }
+    .document-option small { display: block; margin-top: 4px; color: #8992a6; font-size: 10px; }
+    .research-submit { width: auto !important; min-width: 210px; padding: 0 18px; }
+    .research-error { margin-top: 14px; padding: 12px 14px; border-radius: 11px; background: #fff1f2; color: #9f1239; font-size: 13px; line-height: 1.5; }
+    .report-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .report-heading h2 { margin-top: 5px; font-size: 22px; }
+    .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .report-download { width: auto; min-height: 36px; margin: 0; padding: 0 12px; font-size: 11px; }
+    .scope-badge { flex: 0 0 auto; padding: 6px 9px; border-radius: 999px; background: #f0efff; color: #625bd0; font-size: 10px; font-weight: 750; }
+    .report-overview { margin-top: 16px; padding: 16px; border: 1px solid #e7e5f6; border-radius: 13px; background: #fafaff; color: #4d5b73; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+    .report-section { margin-top: 22px; }
+    .report-section h3 { margin: 0 0 10px; color: #303752; font-size: 15px; }
+    .report-section ul { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
+    .report-section li { padding-left: 3px; color: #526078; font-size: 13px; line-height: 1.7; }
+    .report-no-evidence { color: #8992a6; font-style: italic; }
+    .report-citations { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .report-citation { display: inline-flex; padding: 5px 8px; border: 1px solid #e2e4ef; border-radius: 999px; background: white; color: #625bd0; font-size: 10px; font-weight: 700; }
+    .report-citation:hover { border-color: #c9c4f2; text-decoration: none; }
+    .report-source-ref { display: inline-grid; justify-items: start; gap: 4px; }
+    .report-excerpt { max-width: 440px; color: #778198; font-size: 10px; }
+    .report-excerpt summary { cursor: pointer; }
+    .report-excerpt p { margin: 4px 0 0; color: #66758d; line-height: 1.5; }
+    .comparison-wrap { overflow-x: auto; border: 1px solid #e8ebf3; border-radius: 13px; }
+    .comparison-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+    .comparison-table th, .comparison-table td { padding: 13px; border-bottom: 1px solid #edf0f5; color: #526078; font-size: 12px; line-height: 1.6; text-align: left; vertical-align: top; }
+    .comparison-table thead th { background: #f8f8fc; color: #39445d; font-size: 11px; }
+    .comparison-table tbody th { width: 150px; color: #303752; }
+    .comparison-table tr:last-child th, .comparison-table tr:last-child td { border-bottom: 0; }
+    .comparison-table .report-citations { margin-top: 6px; }
+    .empty-documents { margin-top: 14px; padding: 18px; border: 1px dashed #d9deea; border-radius: 13px; color: #66758d; font-size: 13px; line-height: 1.6; }
+    @media (max-width: 700px) {
+      .research-hero, .research-form, .report-card { padding: 19px; }
+      .form-grid, .document-picker { grid-template-columns: 1fr; }
+      .report-heading { flex-direction: column; }
+      .research-submit { width: 100% !important; }
+    }
+  </style>
+
+  <div class="research-page">
+    <section class="research-hero">
+      <div class="research-eyebrow">Grounded document analysis</div>
+      <h1>Research Studio</h1>
+      <p class="lede">Summarize a PDF, compare research documents, or build a structured report. Each generated finding is linked to an excerpt and page from your selected files.</p>
+    </section>
+
+    <form class="research-form" method="post" action="{{ url_for('research_studio') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <h2>Choose an analysis</h2>
+      <div class="form-grid">
+        <div>
+          <label for="research-mode">Task</label>
+          <select id="research-mode" name="mode">
+            <option value="summary" {% if mode == 'summary' %}selected{% endif %}>Summarize one PDF</option>
+            <option value="compare" {% if mode == 'compare' %}selected{% endif %}>Compare PDFs</option>
+            <option value="research" {% if mode == 'research' %}selected{% endif %}>Research report</option>
+          </select>
+        </div>
+        <div>
+          <label for="summary-type">Summary style (summarize task only)</label>
+          <select id="summary-type" name="summary_type">
+            {% for value, label in summary_types %}
+              <option value="{{ value }}" {% if summary_type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="document-picker-title">Your ready PDFs</div>
+      {% if documents %}
+        <div class="document-picker">
+          {% for document in documents %}
+            <label class="document-option">
+              <input type="checkbox" name="document_ids" value="{{ document.id }}" {% if document.id in selected_document_ids %}checked{% endif %}>
+              <span>
+                <strong>{{ document.original_name }}</strong>
+                <small>{% if document.page_count %}{{ document.page_count }} page(s) · {% endif %}{{ (document.size_bytes / 1048576)|round(2) }} MB</small>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+        <p class="research-help">Choose exactly one PDF for a summary, at least two for comparison, or one or more for a research report. Up to {{ max_documents }} PDFs are included in each request.</p>
+        <button class="button research-submit" type="submit">Generate source-backed report</button>
+      {% else %}
+        <div class="empty-documents">You do not have any ready PDFs yet. Upload and process documents before using Research Studio.</div>
+        <a class="button research-submit" href="{{ url_for('dashboard') }}#upload-form">Go to document library</a>
+      {% endif %}
+      {% if error_message %}<div class="research-error" role="alert">{{ error_message }}</div>{% endif %}
+    </form>
+
+    {% if report %}
+      <article class="report-card" aria-labelledby="report-title">
+        <div class="report-heading">
+          <div>
+            <div class="research-eyebrow">
+              {% if report.mode == 'summary' %}{{ report.summary_type|replace('-', ' ')|title }} summary{% elif report.mode == 'compare' %}Document comparison{% else %}Structured research report{% endif %}
+            </div>
+            <h2 id="report-title">{{ report.title }}</h2>
+          </div>
+          <div class="report-actions">
+            <span class="scope-badge">{{ report.analysis_scope|replace('_', ' ')|title }}</span>
+            {% if report_id %}
+              <a class="button secondary report-download" href="{{ url_for('export_research_report', report_id=report_id) }}">Download Markdown</a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="report-overview">{{ report.overview.text }}</div>
+        {{ report_citation_links(report.overview.citations) }}
+
+        {% if report.comparison_table %}
+          <section class="report-section" aria-labelledby="comparison-heading">
+            <h3 id="comparison-heading">Comparison table</h3>
+            <div class="comparison-wrap">
+              <table class="comparison-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Topic</th>
+                    {% for observation in report.comparison_table[0].observations %}
+                      <th scope="col">{{ observation.document_name }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in report.comparison_table %}
+                    <tr>
+                      <th scope="row">{{ row.topic }}</th>
+                      {% for observation in row.observations %}
+                        <td>
+                          {% if observation.citations %}
+                            {{ observation.text }}
+                            {{ report_citation_links(observation.citations, true) }}
+                          {% else %}
+                            <span class="report-no-evidence">{{ observation.text }}</span>
+                          {% endif %}
+                        </td>
+                      {% endfor %}
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        {% endif %}
+
+        {% for section in report.sections %}
+          <section class="report-section">
+            <h3>{{ section.heading }}</h3>
+            <ul>
+              {% for item in section["items"] %}
+                <li>
+                  {% if item.citations %}{{ item.text }}{% else %}<span class="report-no-evidence">{{ item.text }}</span>{% endif %}
+                  {% if item.citations %}
+                    {{ report_citation_links(item.citations) }}
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endfor %}
+        <p class="research-help">Reports use the excerpts shown in the cited pages. They are AI-generated summaries, not independently verified conclusions.</p>
+      </article>
+    {% endif %}
+  </div>
+{% endblock %}

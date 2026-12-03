@@ -1,0 +1,77 @@
+{% extends "layout.html" %}
+{% block title %}Log in · DocuQuery{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block content %}
+  <div class="login-shell">
+    <div class="login-panel">
+      <section class="card">
+        <h1>Welcome back</h1>
+        <p class="lede">Log in to ask questions about the indexed documents and to manage your own library.</p>
+        {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ next_url }}">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required value="{{ email }}">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="button" type="submit">Log in</button>
+        </form>
+        <div class="form-links">
+          <a href="{{ url_for('forgot_password') }}">Forgot password</a>
+          <a href="{{ url_for('register') }}">Create an account</a>
+        </div>
+      </section>
+    </div>
+
+    <section class="login-hero" aria-labelledby="login-hero-title">
+      <div class="hero-badge"><span aria-hidden="true">✦</span> AI-POWERED DOCUMENT INTELLIGENCE</div>
+      <h2 id="login-hero-title">Your documents hold answers.<br><span class="hero-gradient">Discover them with AI.</span></h2>
+      <p class="hero-description">Transform your PDFs into an intelligent knowledge base. Ask questions, explore insights, and get accurate answers backed by real document sources.</p>
+
+      <div class="hero-features">
+        <div class="hero-feature">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v3m0 11v3M3.5 12h3m11 0h3M5.99 5.99l2.12 2.12m7.78 7.78 2.12 2.12m0-12.02-2.12 2.12m-7.78 7.78-2.12 2.12M15 9l-6 6m0-6 6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </span>
+          <div><strong>Instant Answers</strong><p>Get answers from your uploaded documents in seconds.</p></div>
+        </div>
+        <div class="hero-feature">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-3.5 7-9V5l-7-2-7 2v7c0 5.5 7 9 7 9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <div><strong>Trusted Sources</strong><p>Every answer comes with clickable document references.</p></div>
+        </div>
+        <div class="hero-feature">
+          <span class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          </span>
+          <div><strong>AI-Powered Insights</strong><p>Understand complex documents with intelligent assistance.</p></div>
+        </div>
+      </div>
+
+      <div class="source-art" aria-hidden="true">
+        <div class="art-orbit"></div>
+        <svg class="art-connector" viewBox="0 0 600 188" fill="none" preserveAspectRatio="none">
+          <path d="M130 68C190 68 208 95 255 95M345 95c48 0 68 38 126 38" stroke="rgba(116,105,218,.35)" stroke-width="1.5" stroke-dasharray="4 5"/>
+          <circle cx="130" cy="68" r="3" fill="#8377e5"/><circle cx="470" cy="133" r="3" fill="#6e9ce4"/>
+          <circle cx="255" cy="95" r="3" fill="#8377e5"/><circle cx="345" cy="95" r="3" fill="#8377e5"/>
+        </svg>
+        <div class="art-document secondary">
+          <div class="art-doc-head"><span class="pdf-mark">PDF</span><div><div class="art-doc-title">Project brief</div><div class="art-doc-subtitle">12 pages · 2.4 MB</div></div></div>
+          <div class="art-line"></div><div class="art-line short"></div>
+        </div>
+        <div class="art-document primary">
+          <div class="art-doc-head"><span class="pdf-mark">PDF</span><div><div class="art-doc-title">Research notes</div><div class="art-doc-subtitle">Your knowledge base</div></div></div>
+          <div class="art-line"></div><div class="art-line"></div><div class="art-line short"></div>
+        </div>
+        <div class="art-document tertiary">
+          <div class="art-doc-head"><span class="pdf-mark">PDF</span><div><div class="art-doc-title">Annual report</div><div class="art-doc-subtitle">Source · page 08</div></div></div>
+          <div class="art-line"></div><div class="art-line short"></div>
+        </div>
+        <div class="art-chip"><span>↗</span> Source reference</div>
+        <span class="art-sparkle one">✦</span><span class="art-sparkle two">✧</span>
+      </div>
+    </section>
+  </div>
+{% endblock %}
